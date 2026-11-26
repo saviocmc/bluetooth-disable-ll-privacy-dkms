@@ -13,9 +13,10 @@ patch that makes the kernel ignore the controller's LL Privacy support. The kern
 Bluetooth LE private addresses itself, as every kernel up to 6.13 did, and never uses the
 firmware code path that crashes.
 
-**Status:** in daily use since 2026-09-25 on a 9560 laptop running the Arch `linux` kernel 7.2.
-There have been no resets since. The kernel upgrade from 7.2.6 to 7.2.7 rebuilt the module with no
-manual step. Before the patch, the same machine had 3 resets in 22 minutes. The bug is not fixed
+**Status:** in daily use since 2026-09-25 on a 9560 laptop running the Arch `linux` kernel 7.2
+and 7.3. There have been no resets since. Every kernel upgrade from 7.2.6 to 7.3.5 rebuilt the
+module with no manual step; 7.3.6 changed the code next to the patch and needed version 1.0-2 of
+this package. Before the patch, the same machine had 3 resets in 22 minutes. The bug is not fixed
 upstream yet; see [Upstream](#upstream).
 
 ## Are you affected?
@@ -42,8 +43,8 @@ disappears: `hci0` comes back as `hci1`, or it stays gone until `systemctl resta
 reboot. The crash can happen with nothing connected. Paired Bluetooth LE devices, such as
 keyboards and mice, seem to make it more likely.
 
-The package only builds for the Arch `linux` kernel. For other kernels, see
-[Other kernels and distributions](#other-kernels-and-distributions).
+The package only builds for the Arch `linux` kernel, and it needs 7.3.6 or later. For other
+kernels, see [Other kernels and distributions](#other-kernels-and-distributions).
 
 ## Why it happens
 
@@ -55,8 +56,10 @@ almost never enabled. The 9560 advertises LL Privacy, and its firmware crashes a
 this is in use. Its firmware in linux-firmware has not changed since 2024 and does not help.
 
 The same commit also removed a check that kept devices with private addresses out of the
-controller's accept list when the host, not the controller, resolves them. Masking LL Privacy
-alone would stop those devices from reconnecting on their own, so the patch puts that check back.
+controller's accept list when the host, not the controller, resolves them. Without that check,
+masking LL Privacy would stop those devices from reconnecting on their own. Linux 7.3.6 put a
+check like it back (commit [397464709a20](https://github.com/torvalds/linux/commit/397464709a20)),
+which is why this package needs 7.3.6 or later.
 
 ## Investigating it yourself
 
@@ -106,6 +109,7 @@ These were all ruled out on the test machine:
   ```
 
   If the hardware errors continue, autosuspend is not the cause.
+
 - **System suspend.** Compare the time of each error with the suspend and resume times from
   `sudo journalctl -k | grep -E 'PM: suspend (entry|exit)'`. Errors that only happen right after
   resume point to a different problem.
@@ -160,14 +164,10 @@ gives the stock behaviour, so the errors should come back.
 ## What the patch changes
 
 [`pacman-package/bluetooth-disable-ll-privacy.patch`](pacman-package/bluetooth-disable-ll-privacy.patch)
-changes two places in `net/bluetooth` and nothing else:
-
-1. It adds the module parameter `bluetooth.disable_ll_privacy`, on by default. When on, the LL
-   Privacy bit is cleared as the controller's LE features are read. The resolving list, address
-   resolution and privacy modes are then never used, and the kernel logs
-   `LL Privacy support masked (disable_ll_privacy=1)`.
-2. It restores the pre-6.14 accept-list rule, so LE devices that use private addresses keep
-   reconnecting automatically.
+changes one file in `net/bluetooth`, `hci_event.c`, and nothing else. It adds the module parameter
+`bluetooth.disable_ll_privacy`, on by default. When on, the LL Privacy bit is cleared as the
+controller's LE features are read. The resolving list, address resolution and privacy modes are
+then never used, and the kernel logs `LL Privacy support masked (disable_ll_privacy=1)`.
 
 `btusb`, `btintel` and the firmware are untouched. The mask applies to every Bluetooth controller
 in the machine, not only Intel ones. That is harmless, because it is exactly how 6.13 and earlier
@@ -315,8 +315,10 @@ To change the patch, edit it, bump `pkgrel` in `PKGBUILD`, run `updpkgsums`, the
 
 ## Other kernels and distributions
 
-The patch is plain `net/bluetooth` code and applies cleanly to at least 6.16 and 7.2. To use it
-elsewhere, you have two options:
+The patch is plain `net/bluetooth` code. It needs a kernel that has commit
+[397464709a20](https://github.com/torvalds/linux/commit/397464709a20), which is in 7.3.6 and 7.4.
+On an older kernel it still applies, but devices that use private addresses stop reconnecting on
+their own. To use it elsewhere, you have two options:
 
 - Build your kernel with the patch.
 - Adapt `pre-build.sh` to fetch `net/bluetooth` from your kernel's source, and change
@@ -324,8 +326,10 @@ elsewhere, you have two options:
 
 ## Upstream
 
-When this was checked on 2026-09-26, no kernel had a fix for this. Related reports, none of which
-has a fix:
+When this was checked on 2026-11-26, no kernel had a fix for the crash: neither mainline nor
+bluetooth-next keeps LL Privacy off on these controllers. Only the accept-list rule is upstream,
+in 7.3.6 and 7.4 (see [Why it happens](#why-it-happens)). Related reports, none of which has a
+fix:
 
 - [kernel bugzilla 220593](https://bugzilla.kernel.org/show_bug.cgi?id=220593)
 - StarLabsLtd/firmware [#313](https://github.com/StarLabsLtd/firmware/issues/313),
@@ -333,7 +337,11 @@ has a fix:
   [#409](https://github.com/StarLabsLtd/firmware/issues/409)
 
 The proper fix is a kernel quirk that stops the kernel from using LL Privacy on JfP controllers,
-or a firmware fix from Intel. This package becomes unnecessary once either one ships.
+or a firmware fix from Intel. A patch series that adds such a quirk was posted to the
+linux-bluetooth list on 2026-10-27:
+[Bluetooth: Disable LL Privacy on Intel JfP (8087:0aaa)](https://patchwork.kernel.org/series/1194809/).
+On 2026-11-26 it had not been reviewed or merged. This package becomes unnecessary once either fix
+ships.
 
 ## License
 

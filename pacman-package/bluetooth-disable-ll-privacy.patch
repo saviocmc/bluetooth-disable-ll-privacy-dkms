@@ -32,22 +32,3 @@ index f502be7..309214d 100644
  	return rp->status;
  }
  
-diff --git a/net/bluetooth/hci_sync.c b/net/bluetooth/hci_sync.c
-index a8d2a3f..46ca85f 100644
---- a/net/bluetooth/hci_sync.c
-+++ b/net/bluetooth/hci_sync.c
-@@ -2578,6 +2578,14 @@ static int hci_le_add_accept_list_sync(struct hci_dev *hdev,
- 		return 0;
- 	}
- 
-+	/* Accept list can not be used with RPAs unless the controller resolves
-+	 * them (LL Privacy). This restores the pre-6.14 behaviour so that RPA
-+	 * devices still auto-connect via host-side resolution.
-+	 */
-+	if (!ll_privacy_capable(hdev) &&
-+	    hci_find_irk_by_addr(hdev, &params->addr, params->addr_type))
-+		return -EINVAL;
-+
- 	/* Select filter policy to accept all advertising */
- 	if (*num_entries >= hdev->le_accept_list_size)
- 		return -ENOSPC;

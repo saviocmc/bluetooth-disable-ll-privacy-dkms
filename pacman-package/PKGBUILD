@@ -4,7 +4,7 @@
 pkgname=bluetooth-disable-ll-privacy-dkms
 _dkmsname=bluetooth-disable-ll-privacy
 pkgver=1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Bluetooth kernel module with LL Privacy masked, works around Intel 9560 firmware resets (Hardware error 0x0c); DKMS"
 arch=(any)
 license=(GPL-2.0-only)
@@ -14,7 +14,7 @@ source=(dkms.conf pre-build.sh bluetooth-disable-ll-privacy.patch
         50-bluetooth-disable-ll-privacy.hook precheck.sh)
 sha256sums=('522a0e85c2b6acb9894b44fd3d213e126f69d4be220a3afe8951d0cf4dd1428d'
             '72ac26780a898aa1ab6ae134275ff6bc60626cd18244cd0eadb10c4665b620be'
-            '3a9b216d281fa4bc7143e90511684b63946060a8aab6baaa60b8f98fb48752e0'
+            '0444c0f7a152ef3b33d2c1f2764dc9c3125cbeb35c8d64f7ceecc627cd2bba5c'
             '89c0a1df7c2b2dac3f0110bed46089754c1fc31d100bbd99a9ba89817a7db80d'
             '9184ab1d5dc2d51eec5ae5df7f7c249ad634945fb0013ba7bf92d80a0a77fb26')
 
